@@ -1,0 +1,48 @@
+name: Deploy Database Schema
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy-database:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Check if schema.sql exists
+        run: |
+          if [ ! -f ./sql/database.sql ]; then
+            echo "❌ database.sql not found!"
+            exit 1
+          fi
+
+      - name: Execute Database Schema
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+        run: |
+          set -e
+          echo "🔗 Testing database connection..."
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -c "SELECT version();"
+
+          echo "🚀 Executing database schema..."
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -f ./sql/database.sql
+
+          echo "✅ Database schema deployed successfully!"
+
+      # Opcional: faça upload dos logs de execução
+      # - name: Upload workflow logs
+      #   uses: actions/upload-artifact@v4
+      #   with:
+      #     name: deploy-logs
+      #     path: ${{ runner.temp }}/_github_workflow/*
